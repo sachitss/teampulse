@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { requireMe, db, isAdmin } from '@/lib/me';
 import { fmtDateTime, WEEKDAY } from '@/lib/format';
@@ -80,6 +81,12 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <Submit>Save settings</Submit>
         </ActionForm>
         <p className="small muted" style={{ marginTop: 12 }}>Screenshots are kept {org?.screenshot_retention_days} days, then deleted automatically.</p>
+      </div>
+
+      <div className="card">
+        <h2>Teams</h2>
+        <p className="small muted" style={{ marginTop: 0 }}>Create and manage the teams you assign people to (BIM, Engineering, Admin…). They appear in the Team dropdown on each employee’s record.</p>
+        <Link className="btn" href="/settings/teams">Manage teams</Link>
       </div>
     </>
   );
