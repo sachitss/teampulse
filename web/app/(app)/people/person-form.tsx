@@ -1,3 +1,5 @@
+import { TeamField } from './team-field';
+
 // Shared fields for adding and editing an employee.
 export type Option = { id: string; name: string };
 export type PersonValues = {
@@ -25,10 +27,7 @@ export function PersonFields({ v = {}, managers, teams, canAdmin, isNew }: {
           <select id="manager_id" name="manager_id" defaultValue={v.manager_id ?? ''} disabled={!canAdmin}>
             <option value="">—</option>{managers.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select></div>
-        <div className="field"><label htmlFor="team_id">Team</label>
-          <select id="team_id" name="team_id" defaultValue={v.team_id ?? ''}>
-            <option value="">—</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select></div>
+        <TeamField teams={teams} value={v.team_id} canAdmin={canAdmin} />
       </div>
       <div className="grid three">
         <div className="field"><label htmlFor="job_title">Job title</label><input id="job_title" name="job_title" defaultValue={v.job_title ?? ''} maxLength={120} /></div>

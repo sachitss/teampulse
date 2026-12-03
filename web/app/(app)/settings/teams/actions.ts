@@ -50,3 +50,26 @@ export async function deleteTeamAction(_: ActionResult, f: FormData): Promise<Ac
     return { ok: 'Team removed. Anyone who was in it now has no team.' };
   } catch (e) { return { error: teamError(e) }; }
 }
+
+// Create a team and return it, for the inline "+ New" control on the employee form.
+// Idempotent: if the name already exists, the existing team is returned so it can be selected.
+export async function addTeamNamed(name: string): Promise<{ id: string; name: string } | { error: string }> {
+  const me = await requireMe();
+  if (!isAdmin(me)) return { error: 'Only an admin can add teams.' };
+  const parsed = teamName.safeParse(name);
+  if (!parsed.success) return { error: 'Enter a team name (2–60 characters).' };
+  try {
+    const row = await db(me, (d) => d.one<{ id: string; name: string }>(
+      `insert into teams (name) values ($1) returning id, name`, [parsed.data]));
+    revalidatePath('/settings/teams');
+    revalidatePath('/people');
+    return row!;
+  } catch (e) {
+    if ((e as { code?: string })?.code === '23505') {
+      const existing = await db(me, (d) => d.one<{ id: string; name: string }>(
+        `select id, name from teams where name = $1`, [parsed.data]));
+      if (existing) return existing;
+    }
+    return { error: teamError(e) };
+  }
+}
