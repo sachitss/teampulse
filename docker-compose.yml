@@ -128,6 +128,9 @@ services:
     command: ["tunnel", "--no-autoupdate", "run"]
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in .env (Cloudflare Zero Trust → Networks → Tunnels)}
+      # Use HTTP/2 instead of QUIC. A Synology can't enlarge the kernel UDP buffers QUIC needs,
+      # so QUIC streams drop and the tunnel fails to reconnect cleanly after a rebuild (502s).
+      TUNNEL_TRANSPORT_PROTOCOL: http2
     depends_on: [app]
     networks: [internal]
 
