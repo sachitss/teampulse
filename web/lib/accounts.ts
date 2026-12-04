@@ -37,8 +37,7 @@ export async function sendSignInLink(userId: string, kind: 'invite' | 'reset', b
     kind === 'invite' ? 'Your TeamPulse account at PEACE Biomedical & Engineering Consultancy Pvt. Ltd.' : 'Reset your TeamPulse password',
     kind === 'invite'
       ? `${hello}\n\nAn account has been created for you on TeamPulse, PEACE Biomedical & Engineering Consultancy Pvt. Ltd.'s time, leave and payroll system.\n\n`
-        + `Open this link to choose your password (valid for 72 hours, works once):\n${link}\n\n`
-        + `Before anything is recorded from your computer, TeamPulse will show you the monitoring notice and ask for your consent.\n`
+        + `Open this link to choose your password (valid for 72 hours, works once):\n${link}\n`
       : `${hello}\n\nSomeone asked to reset your TeamPulse password. Open this link to choose a new one (valid for 1 hour, works once):\n${link}\n\n`
         + `If this was not you, you can ignore this email — your password stays the same.\n`,
     kind === 'invite' ? 'invite' : 'password_reset');
