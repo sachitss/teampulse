@@ -55,8 +55,8 @@ values (:'run_draft', :'a1', :'sal_a1', 5000000, 5000000, 550000, 4450000);
 select tst.claims(:'a1', false);   -- employees need no MFA
 set local role authenticated;
 select tst.ok(tst.n('select * from profiles') = 2, 'a1 sees self + own manager only');
-select tst.ok(tst.n('select * from screenshots') = 1, 'a1 sees only own screenshots');
-select tst.ok(tst.n('select * from app_events') = 1, 'a1 sees own app events');
+select tst.ok(tst.n('select * from screenshots') = 0, 'a1 cannot see own screenshots (admin-only)');
+select tst.ok(tst.n('select * from app_events') = 0, 'a1 cannot see own activity (admin-only)');
 select tst.ok(tst.n('select * from time_entries') = 1, 'a1 sees only own time');
 select tst.ok(tst.n('select * from salary_records') = 1, 'a1 sees only own salary');
 select tst.ok(tst.n('select * from payroll_lines') = 1, 'a1 sees only own line of the PUBLISHED run (not the draft)');
@@ -74,7 +74,8 @@ reset role;
 select tst.claims(:'mgr_a', false);
 set local role authenticated;
 select tst.ok(tst.n('select * from profiles') = 4, 'mgr_a sees self, own manager (admin), a1, a2');
-select tst.ok(tst.n('select * from screenshots') = 2, 'mgr_a sees team screenshots');
+select tst.ok(tst.n('select * from screenshots') = 0, 'manager must NOT see screenshots');
+select tst.ok(tst.n('select * from app_events') = 0, 'manager must NOT see activity');
 select tst.ok(tst.n('select * from time_entries') = 2, 'mgr_a sees team time, not team B');
 select tst.ok(tst.n('select * from salary_records') = 0, 'manager must NOT see salaries');
 select tst.ok(tst.n('select * from salary_allowances') = 0, 'manager must NOT see allowances');
@@ -82,7 +83,7 @@ select tst.ok(tst.n('select * from payroll_lines') = 0, 'manager must NOT see pa
 select tst.ok(tst.n('select * from payroll_runs') = 0, 'manager must NOT see payroll runs');
 select tst.ok(tst.n('select * from employee_bank_details') = 0, 'manager must NOT see bank details');
 select tst.ok(tst.n('select * from employee_profiles') = 1, 'manager sees only own personal record');
-select tst.ok(app.screenshot_key_for_view(:'shot_a1') = 'a1/1.jpg', 'manager can open team screenshot');
+select tst.ok(app.screenshot_key_for_view(:'shot_a1') is null, 'manager cannot open screenshot (admin-only)');
 reset role;
 
 -- ---------------------------------------------------------------- manager B (other team)
@@ -117,8 +118,9 @@ select tst.claims(:'admin', true);
 set local role authenticated;
 select tst.ok(tst.n('select * from screenshots') = 2, 'admin sees all screenshots');
 select tst.ok(tst.n('select * from salary_records') = 2, 'admin sees all salaries');
-select tst.ok(tst.n('select * from audit_log where action = ''view_screenshot''') = 1, 'manager screenshot view was audited');
-select tst.ok(tst.n('select * from audit_log where action = ''view_screenshot_denied''') >= 2, 'denied views were audited');
+select tst.ok(app.screenshot_key_for_view(:'shot_a1') = 'a1/1.jpg', 'admin can open any screenshot');
+select tst.ok(tst.n('select * from audit_log where action = ''view_screenshot''') = 1, 'admin screenshot view was audited');
+select tst.ok(tst.n('select * from audit_log where action = ''view_screenshot_denied''') >= 2, 'denied views (employee, managers, HR) were audited');
 reset role;
 select tst.claims(:'admin', false);
 set local role authenticated;
