@@ -19,6 +19,7 @@ on:
       - '**.md'
       - 'docs/**'
       - 'mobile/**'
+      - 'agent/**'
       - '.github/workflows/mobile.yml'
   pull_request:
 
