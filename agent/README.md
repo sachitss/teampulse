@@ -88,7 +88,7 @@ uninstall is the next packaging step (see **Known limitations**).
 | Active app | `GetForegroundWindow` + `Process` | — | `permission_denied` if the foreground app is higher-integrity |
 | Input counts | `WH_KEYBOARD_LL` / `WH_MOUSE_LL` hooks | Interactive session | `permission_denied` if hooks can’t install |
 | Idle | `GetLastInputInfo` | — | `error` only if the call fails |
-| Website domain | *(not implemented)* | — | reported `unsupported` |
+| Website domain | UI Automation (`ValuePattern` on the browser address bar) | Browser in foreground, in-session | `permission_denied` if the UIA tree can't be read; domain only, never the URL |
 | File activity | — | — | `disabled_by_policy` (off in Lite) |
 
 Statuses flow to the tray (“What’s being collected…”) and to the admin dashboard via `/heartbeat` and `/diagnostics`.
@@ -124,9 +124,8 @@ Statuses flow to the tray (“What’s being collected…”) and to the admin d
 
 ## Known limitations / next steps
 
-1. **Not yet compiled on Windows** — build, run, and verify real screenshot/input capture.
-2. **Website-domain collector** — reported `unsupported`; needs per-browser UI Automation. Add later.
-3. **MSI installer (WiX)** — currently manual copy + Task Scheduler. Build a signed MSI with silent/MDM switches and clean uninstall.
+1. **Verify capture on Windows** — screenshot/input/website capture should be confirmed on a real desktop (and the UIA domain read across the browsers your team actually uses).
+2. **MSI installer (WiX)** — currently manual copy + Task Scheduler. Build a signed MSI with silent/MDM switches and clean uninstall.
 4. **Windows Service split** — this MVP runs as one user-session app (which is where screenshots/input *must* run anyway). A Service + tray split over a named pipe adds auto-start robustness.
 5. **Whole-file DB encryption** — payloads are DPAPI-encrypted inside SQLite; swap in SQLCipher for full-file encryption if required.
 6. **Automated tests + mock backend** — add xUnit tests (policy gate produces zero output when disabled/out-of-window; exclusions drop before queue; input stores counts only; offline→online sync once; revoke wipes) and a minimal mock server for CI.
