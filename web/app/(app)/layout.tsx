@@ -11,6 +11,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (isManagerOrAbove(me)) items.push({ href: '/approvals', label: 'Approvals', icon: '✔' });
   if (isManagerOrAbove(me)) items.push({ href: '/projects', label: 'Projects', icon: '📁' });
   if (isHr(me)) items.push({ href: '/people', label: 'People', icon: '👥' });
+  if (isAdmin(me)) items.push({ href: '/activity', label: 'Activity', icon: '📸' });
+  if (isAdmin(me)) items.push({ href: '/devices', label: 'Devices', icon: '💻' });
   if (isAdmin(me)) items.push({ href: '/settings', label: 'Settings', icon: '⚙' });
 
   return (
