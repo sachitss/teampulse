@@ -1,3 +1,4 @@
+using System.Net.Http;
 using Microsoft.Extensions.Logging;
 using TeamPulse.Agent.Core.Collectors;
 using TeamPulse.Agent.Core.Contracts;
