@@ -5,6 +5,8 @@ using TeamPulse.Agent.Core.Platform;
 using TeamPulse.Agent.Core.Policy;
 using TeamPulse.Agent.Core.Runtime;
 using TeamPulse.Agent.Core.Storage;
+// System.Diagnostics (imported for Process) also defines ActivityEvent — pin ours.
+using ActivityEvent = TeamPulse.Agent.Core.Contracts.ActivityEvent;
 
 namespace TeamPulse.Agent.Core.Collectors;
 
