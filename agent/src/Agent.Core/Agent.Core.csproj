@@ -8,6 +8,11 @@
     <UseWPF>true</UseWPF>
   </PropertyGroup>
   <ItemGroup>
+    <!-- UseWPF (pulled in for UI Automation) uses an implicit-usings profile that omits these;
+         restore them as global usings so the whole project keeps compiling. -->
+    <Using Include="System.IO" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- DPAPI for the encrypted local store + device token (machine scope). -->
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="9.0.0" />
     <!-- Encrypted local queue. -->
