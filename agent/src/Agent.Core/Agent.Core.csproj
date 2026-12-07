@@ -4,6 +4,8 @@
     <RootNamespace>TeamPulse.Agent.Core</RootNamespace>
     <AssemblyName>TeamPulse.Agent.Core</AssemblyName>
     <UseWindowsForms>false</UseWindowsForms>
+    <!-- System.Windows.Automation (UI Automation) for reading the browser's active-tab domain. -->
+    <UseWPF>true</UseWPF>
   </PropertyGroup>
   <ItemGroup>
     <!-- DPAPI for the encrypted local store + device token (machine scope). -->

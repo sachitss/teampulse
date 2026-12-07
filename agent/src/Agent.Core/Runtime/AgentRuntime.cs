@@ -44,13 +44,13 @@ public sealed class AgentRuntime
 
         var screenshots = new ScreenshotCollector(Gate, Session, Queue, Caps, _lf.CreateLogger("shot"));
         var apps = new ForegroundAppCollector(Gate, Session, Queue, Caps);
+        var web = new WebsiteCollector(Gate, Session, Queue, Caps);
         var input = new InputCollector(Gate, Session, Queue, Caps, _lf.CreateLogger("input"));
         var idle = new IdleCollector(Gate, Session, Queue, Caps);
         var sync = new SyncEngine(api, Queue, Gate, Session, Caps, _agentVersion,
             onRevoked: () => { _store.Wipe(); Revoked?.Invoke(); }, _lf.CreateLogger("sync"));
 
-        // Website activity is not implemented in this build; report it honestly rather than fake it.
-        Caps.Set("website_activity", Capabilities.Unsupported);
+        // Website activity: the collector sets its own capability (ok / permission_denied) at runtime.
         Caps.Set("file_activity", Capabilities.DisabledByPolicy);   // off in Lite by contract
 
         input.Start(ct);
@@ -58,6 +58,7 @@ public sealed class AgentRuntime
         {
             screenshots.RunAsync(ct),
             apps.RunAsync(ct),
+            web.RunAsync(ct),
             idle.RunAsync(ct),
             sync.RunAsync(ct),
             SessionTickLoop(ct),
