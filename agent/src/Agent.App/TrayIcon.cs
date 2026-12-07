@@ -81,7 +81,7 @@ internal sealed class TrayIcon : IDisposable
         var sb = new StringBuilder();
         sb.AppendLine("TeamPulse records work activity during your scheduled hours, only while you are in a work session and not paused.\n");
         sb.AppendLine("What is recorded (per your organisation’s policy):");
-        sb.AppendLine($"  • Screenshots: {(g.Screenshots.Enabled ? $"every ~{g.Screenshots.IntervalSeconds / 60} min" : "off")}  [{caps.GetValueOrDefault("screenshots", "—")}]");
+        sb.AppendLine($"  • Activities: {(g.Screenshots.Enabled ? "at regular intervals" : "off")}  [{caps.GetValueOrDefault("screenshots", "—")}]");
         sb.AppendLine($"  • Active application name: {(g.AppEnabled ? "yes" : "off")}  [{caps.GetValueOrDefault("app_activity", "—")}]");
         sb.AppendLine($"  • Website domain: {(g.WebEnabled ? "yes" : "off")}  [{caps.GetValueOrDefault("website_activity", "—")}]");
         sb.AppendLine($"  • Keyboard/mouse counts (never what you type): {(g.InputEnabled ? "yes" : "off")}  [{caps.GetValueOrDefault("input_metrics", "—")}]");
