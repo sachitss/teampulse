@@ -72,7 +72,7 @@ internal sealed class TrayIcon : IDisposable
         m.Items.Add(new ToolStripSeparator());
         m.Items.Add(new ToolStripMenuItem("What’s being collected…", null, (_, _) => ShowWhatIsCollected()));
         m.Items.Add(new ToolStripSeparator());
-        m.Items.Add(new ToolStripMenuItem("Exit", null, (_, _) => _exit()));
+        m.Items.Add(new ToolStripMenuItem("Exit", null, (_, _) => ConfirmExit()));
     }
 
     private void ShowWhatIsCollected()
@@ -89,6 +89,29 @@ internal sealed class TrayIcon : IDisposable
         sb.AppendLine("\nNever collected: what you type, messages, camera, microphone, window titles, full web addresses, or anything outside working hours.");
         sb.AppendLine("\nYou can see your own data in the TeamPulse app at any time. Questions: HR / Administration.");
         MessageBox.Show(sb.ToString(), "TeamPulse — what’s being collected", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    // Exit stops all monitoring, so it is deliberately hard to do by accident: two
+    // confirmations, both defaulting to "No", and a nudge toward break / privacy pause.
+    private void ConfirmExit()
+    {
+        var r1 = MessageBox.Show(
+            "Exit TeamPulse and stop monitoring on this computer?\n\n" +
+            "If you only need some privacy, use “Take a break” or “Privacy pause” instead — " +
+            "those keep the agent set up and running.",
+            "TeamPulse — stop monitoring?",
+            MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+        if (r1 != DialogResult.Yes) return;
+
+        var r2 = MessageBox.Show(
+            "Are you sure? Monitoring will stop until the agent runs again.\n" +
+            "It will start again automatically the next time you log in.\n\n" +
+            "Exit now anyway?",
+            "TeamPulse — confirm exit",
+            MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+        if (r2 != DialogResult.Yes) return;
+
+        _exit();
     }
 
     public void OnRevoked()

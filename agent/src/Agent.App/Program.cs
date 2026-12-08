@@ -11,6 +11,11 @@ internal static class Program
     [STAThread]
     private static void Main()
     {
+        // One agent per interactive session: if another instance is already running (e.g. the
+        // logon task started it and the user also double-clicked the exe), exit quietly.
+        using var singleton = new Mutex(initiallyOwned: true, @"Local\TeamPulseAgentSingleton", out bool isFirst);
+        if (!isFirst) return;
+
         ApplicationConfiguration.Initialize();
 
         var store = new SecureStore();
@@ -22,6 +27,10 @@ internal static class Program
             state = store.Load();
             if (state is null) return;
         }
+
+        // Now that this machine is enrolled, make monitoring persist across reboots: register
+        // (or repair) the per-user logon auto-start task. Best-effort.
+        AutoStart.Ensure();
 
         var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd($"TeamPulseAgent/{Version}");
