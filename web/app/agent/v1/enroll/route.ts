@@ -33,16 +33,17 @@ export async function POST(req: NextRequest) {
       if (ec.used_at && !(existing && ec.device_id === existing.id)) {
         return { error: 'Enrollment code has already been used.' };
       }
-      if (existing && existing.user_id !== ec.user_id) {
+      // Block only an ACTIVE enrollment to a different employee. A revoked device may be
+      // re-enrolled — to the same or a different person — which re-binds and reactivates it.
+      if (existing && !existing.revoked_at && existing.user_id !== ec.user_id) {
         return { error: 'This computer is already enrolled to a different employee. Revoke it first.' };
       }
-      if (existing?.revoked_at) return { error: 'This computer was revoked. Delete the device in the web app before re-enrolling.' };
 
       let deviceId: string;
       if (existing) {
         deviceId = existing.id;
-        await db.query(`update devices set hostname = $2, os = $3, agent_version = $4, enrolled_at = now(), revoked_at = null where id = $1`,
-          [deviceId, dev.hostname, dev.os ?? null, dev.agent_version ?? null]);
+        await db.query(`update devices set user_id = $2, hostname = $3, os = $4, agent_version = $5, enrolled_at = now(), revoked_at = null where id = $1`,
+          [deviceId, ec.user_id, dev.hostname, dev.os ?? null, dev.agent_version ?? null]);
         // Supersede any older access tokens for this device.
         await db.query(`delete from agent_access_tokens where device_id = $1`, [deviceId]);
       } else {
