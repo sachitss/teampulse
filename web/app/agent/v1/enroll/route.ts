@@ -40,13 +40,26 @@ export async function POST(req: NextRequest) {
       }
 
       let deviceId: string;
-      if (existing) {
+      if (existing && existing.user_id === ec.user_id) {
+        // Same employee (re-running the installer, or re-enrolling after a revoke):
+        // reactivate the existing device in place. user_id is unchanged, so the
+        // evidence rows that reference devices(id, user_id) stay valid.
         deviceId = existing.id;
-        await db.query(`update devices set user_id = $2, hostname = $3, os = $4, agent_version = $5, enrolled_at = now(), revoked_at = null where id = $1`,
-          [deviceId, ec.user_id, dev.hostname, dev.os ?? null, dev.agent_version ?? null]);
+        await db.query(`update devices set hostname = $2, os = $3, agent_version = $4, enrolled_at = now(), revoked_at = null where id = $1`,
+          [deviceId, dev.hostname, dev.os ?? null, dev.agent_version ?? null]);
         // Supersede any older access tokens for this device.
         await db.query(`delete from agent_access_tokens where device_id = $1`, [deviceId]);
       } else {
+        // Either a brand-new machine, or a *revoked* machine being handed to a DIFFERENT
+        // employee (an active one was blocked above). We must not re-point user_id on the
+        // old row — its captured evidence references devices(id, user_id). Instead retire
+        // the old row (freeing the machine fingerprint, keeping its history under the
+        // previous owner) and create a fresh device for the new employee.
+        if (existing) {
+          await db.query(
+            `update devices set machine_fingerprint = machine_fingerprint || ':retired:' || extract(epoch from now())::bigint where id = $1`,
+            [existing.id]);
+        }
         const d = await db.one<{ id: string }>(
           `insert into devices (user_id, hostname, os, agent_version, machine_fingerprint, device_token_hash)
            values ($1, $2, $3, $4, $5, 'pending') returning id`,
