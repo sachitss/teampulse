@@ -95,6 +95,19 @@ internal sealed class TrayIcon : IDisposable
     // confirmations, both defaulting to "No", and a nudge toward break / privacy pause.
     private void ConfirmExit()
     {
+        // During office hours monitoring must not be switched off. The privacy pause (max 30 min)
+        // is the sanctioned way to get a moment of privacy; exit is only allowed off-hours.
+        if (_rt.Gate.WithinWorkWindow(DateTimeOffset.UtcNow))
+        {
+            MessageBox.Show(
+                "TeamPulse can’t be closed during office hours.\n\n" +
+                "If you need privacy for a few minutes, use “Privacy pause” or “Take a break” — " +
+                "monitoring stops for that time and then resumes on its own.",
+                "TeamPulse — active during office hours",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
         var r1 = MessageBox.Show(
             "Exit TeamPulse and stop monitoring on this computer?\n\n" +
             "If you only need some privacy, use “Take a break” or “Privacy pause” instead — " +
