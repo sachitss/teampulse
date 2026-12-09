@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { requireMe, db, isManagerOrAbove } from '@/lib/me';
+import { asSystem } from '@/lib/db';
 import { monthSheet } from '@/lib/timesheet';
 import { todayBs, MONTHS_EN, FIRST_BS_YEAR, LAST_BS_YEAR } from '@teampulse/bs-calendar';
 import { minutesHm, fmtAdShort, WEEKDAY } from '@/lib/format';
@@ -26,6 +27,10 @@ export default async function Timesheet({ searchParams }: { searchParams: Promis
   const y = Math.min(LAST_BS_YEAR, Math.max(FIRST_BS_YEAR, Number(sp.y) || now.year));
   const m = Math.min(12, Math.max(1, Number(sp.m) || now.month));
   const userId = sp.user && isManagerOrAbove(me) ? sp.user : me.id;
+
+  // Close any timer the viewed person left running past its day's window end before we
+  // total the month, so a forgotten (never-stopped) timer can't inflate the sheet.
+  await asSystem((d) => d.query(`select app.autostop_stale_timers($1)`, [userId]));
 
   const { sheet, person, team } = await db(me, async (d) => ({
     sheet: await monthSheet(d, userId, y, m),
