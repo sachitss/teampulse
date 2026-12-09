@@ -36,18 +36,19 @@ export async function getTimerState(db: Db): Promise<TimerState> {
   const onBreak = session
     ? await db.one(`select id, kind, started_at from breaks where session_id = $1 and ended_at is null`, [session.id])
     : null;
-  // Today's total, credited only up to the recording-window end (19:00) of the entry's start
-  // day — matching the timesheet, so a forgotten/overnight timer never over-counts.
+  // Today's total, same basis as the timesheet: automatic session time (minus breaks,
+  // window-clamped) via app.session_minutes, plus any manual add-time for today.
   const mins = await db.one<{ m: number }>(`
-    with d as (select app.kathmandu_day_start(app.kathmandu_date(now())) as s,
+    with d as (select app.kathmandu_date(now()) as ad,
+                      app.kathmandu_day_start(app.kathmandu_date(now())) as s,
                       app.kathmandu_day_start(app.kathmandu_date(now()) + 1) as e)
-    select coalesce(round(sum(greatest(0, extract(epoch from (
-             least(least(coalesce(e.ended_at, now()), app.work_window_end(app.kathmandu_date(e.started_at))), d.e)
-             - greatest(e.started_at, d.s)))) / 60)), 0)::int as m
-      from time_entries e, d
-     where e.user_id = auth.uid() and e.approval <> 'rejected'
-       and e.started_at < d.e
-       and least(coalesce(e.ended_at, now()), app.work_window_end(app.kathmandu_date(e.started_at))) > d.s`);
+    select (app.session_minutes(auth.uid(), app.work_window_start(d.ad), app.work_window_end(d.ad))
+            + coalesce((select round(sum(greatest(0, extract(epoch from (
+                   least(coalesce(te.ended_at, now()), d.e) - greatest(te.started_at, d.s)))) / 60))
+                 from time_entries te
+                where te.user_id = auth.uid() and te.source = 'manual' and te.approval = 'approved'
+                  and te.started_at < d.e and coalesce(te.ended_at, now()) > d.s), 0))::int as m
+      from d`);
   return {
     now: base!.now, todayAd: base!.today, session, running, onBreak, todayMinutes: mins?.m ?? 0,
     isHoliday: base!.is_holiday, onLeave: base!.on_leave,
