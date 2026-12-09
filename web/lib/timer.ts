@@ -18,6 +18,9 @@ export interface TimerState {
 }
 
 export async function getTimerState(db: Db): Promise<TimerState> {
+  // Close this person's own timer if it was left running past its day's window end
+  // (e.g. they forgot to stop and their PC went off), so stale time never accrues.
+  await db.query(`select app.autostop_stale_timers(auth.uid())`);
   const base = await db.one<{ now: string; today: string; is_holiday: boolean; on_leave: boolean }>(`
     select now() as now, app.kathmandu_date(now())::text as today,
            app.is_holiday_for(auth.uid(), app.kathmandu_date(now())) as is_holiday,
