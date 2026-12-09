@@ -10,6 +10,11 @@ namespace TeamPulse.Agent.Core.Net;
 
 public sealed class DeviceRevokedException : Exception { public DeviceRevokedException() : base("Device revoked by the server.") { } }
 
+/// The stored device_token is no longer valid (e.g. this machine was retired and re-created
+/// server-side after a revoke/re-enroll). Unlike a revoke, the fix is to enroll again with a
+/// fresh code — not to wipe and go quiet. The host surfaces this and offers re-enrollment.
+public sealed class ReenrollRequiredException : Exception { public ReenrollRequiredException() : base("This device must be re-enrolled.") { } }
+
 public sealed class ApiException : Exception
 {
     public int Status { get; }
@@ -60,7 +65,11 @@ public sealed class ApiClient
         {
             if (_accessToken != null && DateTimeOffset.UtcNow < _accessExpires - TimeSpan.FromSeconds(60)) return;
             using var res = await _http.PostAsync(_base + "/token/refresh", JsonContent(new RefreshRequest(_state.DeviceToken)), ct);
-            if (res.StatusCode == HttpStatusCode.Unauthorized && await CodeIs(res, "device_revoked", ct)) throw new DeviceRevokedException();
+            if (res.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                if (await CodeIs(res, "device_revoked", ct)) throw new DeviceRevokedException();
+                if (await CodeIs(res, "device_token_invalid", ct)) throw new ReenrollRequiredException();
+            }
             await ThrowIfError(res, ct);
             var r = (await Read<RefreshResponse>(res, ct))!;
             _accessToken = r.AccessToken;

@@ -8,10 +8,16 @@ namespace TeamPulse.Agent.App;
 /// list of what is being collected. The icon cannot be hidden by the agent.
 internal sealed class TrayIcon : IDisposable
 {
+    // How long sync can be stalled with a backlog before the tray says so, rather than showing a
+    // silent "N to sync" that never clears.
+    private static readonly TimeSpan StaleAfter = TimeSpan.FromMinutes(3);
+
     private readonly AgentRuntime _rt;
     private readonly Action _exit;
     private readonly NotifyIcon _icon;
     private readonly System.Windows.Forms.Timer _timer;
+    private readonly DateTimeOffset _started = DateTimeOffset.UtcNow;
+    private bool _reenrollNotified;
 
     public TrayIcon(AgentRuntime rt, Action exit)
     {
@@ -34,17 +40,52 @@ internal sealed class TrayIcon : IDisposable
 
     private void Refresh()
     {
+        int q = _rt.Queue.Depth();
+
+        // Sync problems take priority over the work-session state: a stuck agent that still says
+        // "Monitoring" is exactly the silent failure we're fixing.
+        if (_rt.Sync?.ReenrollNeeded == true)
+        {
+            _icon.Text = Clip($"TeamPulse — ⚠ Re-enrollment needed" + (q > 0 ? $" · {q} not synced" : ""));
+            return;
+        }
+        if (q > 0 && IsSyncStale())
+        {
+            _icon.Text = Clip($"TeamPulse — ⚠ Not syncing · {q} queued");
+            return;
+        }
+
         var s = _rt.Session.Snapshot();
         string state = s.Paused ? "Paused" : s.OnBreak ? "On break" : s.Active ? "Monitoring (working)" : "Idle — not in a work session";
-        int q = _rt.Queue.Depth();
-        _icon.Text = $"TeamPulse — {state}" + (q > 0 ? $" · {q} to sync" : "");   // NotifyIcon text is capped at 127 chars
+        _icon.Text = Clip($"TeamPulse — {state}" + (q > 0 ? $" · {q} to sync" : ""));
     }
+
+    // True when there is a backlog that is not clearing: the last clean sync (or, if there has
+    // never been one, startup) was more than StaleAfter ago.
+    private bool IsSyncStale()
+    {
+        var last = _rt.Sync?.LastSyncOk ?? DateTimeOffset.MinValue;
+        var since = last == DateTimeOffset.MinValue ? _started : last;
+        return DateTimeOffset.UtcNow - since > StaleAfter;
+    }
+
+    // NotifyIcon.Text throws above 127 chars; keep well under.
+    private static string Clip(string t) => t.Length <= 127 ? t : t[..127];
 
     private void BuildMenu()
     {
         var m = _icon.ContextMenuStrip!;
         m.Items.Clear();
         var s = _rt.Session.Snapshot();
+
+        // When the server has invalidated this device's token, re-enrollment is the only way to get
+        // monitoring working again — put it first and clearly flagged.
+        if (_rt.Sync?.ReenrollNeeded == true)
+        {
+            m.Items.Add(new ToolStripMenuItem("⚠ Re-enroll this computer…", null, (_, _) => ReEnroll())
+            { Font = new Font(m.Font, FontStyle.Bold) });
+            m.Items.Add(new ToolStripSeparator());
+        }
 
         m.Items.Add(new ToolStripMenuItem(s.Active ? "Stop work" : "Start work", null, (_, _) =>
         { if (s.Active) _rt.Session.Stop(); else _rt.Session.StartManual(null); }));
@@ -124,6 +165,50 @@ internal sealed class TrayIcon : IDisposable
             MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
         if (r2 != DialogResult.Yes) return;
 
+        _exit();
+    }
+
+    // Raised when the server reports this device's token is no longer valid. Notify the employee
+    // once and point them at the re-enroll action; the tray tooltip keeps showing the warning.
+    public void OnReenrollRequired()
+    {
+        if (_reenrollNotified) return;
+        _reenrollNotified = true;
+        try
+        {
+            _icon.BalloonTipTitle = "TeamPulse — action needed";
+            _icon.BalloonTipText =
+                "This computer needs to be re-enrolled to keep syncing. Right-click the TeamPulse icon " +
+                "and choose “Re-enroll this computer…”. Ask HR / Administration for a fresh enrollment code.";
+            _icon.ShowBalloonTip(10000);
+        }
+        catch { }
+        Refresh();
+    }
+
+    // Wipe the dead credentials and relaunch into the enrollment dialog. Allowed regardless of the
+    // work window: monitoring is already broken, so this is a repair, not a way to switch it off.
+    private void ReEnroll()
+    {
+        var r = MessageBox.Show(
+            "Re-enroll this computer with TeamPulse?\n\n" +
+            "Monitoring has stopped syncing because this device’s registration is no longer valid " +
+            "(it may have been re-issued by your administrator).\n\n" +
+            "You’ll need a fresh enrollment code from HR / Administration. TeamPulse will restart and " +
+            "ask for it.",
+            "TeamPulse — re-enroll",
+            MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1);
+        if (r != DialogResult.OK) return;
+
+        _rt.WipeCredentials();
+        if (!AppRestart.Start())
+        {
+            MessageBox.Show(
+                "Couldn’t restart automatically. Please close TeamPulse and start it again — " +
+                "it will ask for the enrollment code.",
+                "TeamPulse", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
         _exit();
     }
 
