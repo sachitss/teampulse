@@ -1,15 +1,16 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { requireMe, db, isManagerOrAbove } from '@/lib/me';
-import { fmtDayOf, fmtTime, minutesHm } from '@/lib/format';
+import { fmtDayOf, fmtTime, fmtAdShort, minutesHm } from '@/lib/format';
 import { MONTHS_EN } from '@teampulse/bs-calendar';
 import { ActionForm, Submit } from '@/components/action-form';
-import { decideEntryAction, decidePeriodAction } from './actions';
+import { decideEntryAction, decidePeriodAction, decideAdjustmentAction } from './actions';
 
 export const metadata = { title: 'Approvals' };
 
 const DONE: Record<string, string> = {
   'entry-approved': 'Time approved.', 'entry-rejected': 'Time rejected.',
+  'adjustment-approved': 'Adjustment approved.', 'adjustment-rejected': 'Adjustment rejected.',
   'period-approved': 'Timesheet approved.', 'period-open': 'Timesheet sent back to the employee.',
   'period-locked': 'Timesheet locked for payroll.',
 };
@@ -18,13 +19,18 @@ export default async function Approvals({ searchParams }: { searchParams: Promis
   const me = await requireMe();
   if (!isManagerOrAbove(me)) redirect('/today');
   const done = DONE[(await searchParams).done ?? ''];
-  const { manual, periods } = await db(me, async (d) => ({
+  const { manual, adjustments, periods } = await db(me, async (d) => ({
     // RLS limits this to the caller's direct reports (or everyone for HR/admin).
     manual: await d.query<{ id: string; full_name: string; started_at: string; ended_at: string; reason: string; task: string | null }>(`
       select e.id, p.full_name, e.started_at, e.ended_at, e.reason, t.title as task
         from time_entries e join profiles p on p.id = e.user_id left join tasks t on t.id = e.task_id
        where e.approval = 'pending' and e.user_id <> auth.uid()
        order by e.started_at`),
+    adjustments: await d.query<{ id: string; full_name: string; user_id: string; ad: string; minutes: number; reason: string }>(`
+      select a.id, p.full_name, a.user_id, a.ad_date::text as ad, a.minutes, a.reason
+        from time_adjustments a join profiles p on p.id = a.user_id
+       where a.status = 'pending' and a.user_id <> auth.uid()
+       order by a.ad_date`),
     periods: await d.query<{ id: string; user_id: string; full_name: string; bs_year: number; bs_month: number; status: string; minutes: number; ended: boolean }>(`
       select tp.id, tp.user_id, p.full_name, tp.bs_year, tp.bs_month, tp.status, (tp.end_ad < app.kathmandu_date(now())) as ended,
              coalesce((select round(sum(extract(epoch from (e.ended_at - e.started_at))) / 60)::int from time_entries e
@@ -53,6 +59,23 @@ export default async function Approvals({ searchParams }: { searchParams: Promis
             <ActionForm action={decideEntryAction} className="row">
               <input type="hidden" name="id" value={e.id} />
               <Submit className="btn small" name="decision" value="approved" testId="approve-entry">Approve</Submit>
+              <Submit className="btn small secondary" name="decision" value="rejected">Reject</Submit>
+            </ActionForm>
+          </div>
+        ))}
+      </div>
+
+      <div className="card">
+        <h2>Hours adjustments <span className="badge">{adjustments.length}</span></h2>
+        {adjustments.length === 0 ? <p className="muted">Nothing waiting.</p> : adjustments.map((a) => (
+          <div key={a.id} className="spread" style={{ borderTop: '1px solid var(--line)', padding: '10px 0' }}>
+            <div>
+              <strong>{a.full_name}</strong> · {fmtAdShort(a.ad)} · <span className="num">{a.minutes > 0 ? '+' : '−'}{minutesHm(Math.abs(a.minutes))}</span>
+              <div className="small">“{a.reason}” · <Link href={`/timesheet?user=${a.user_id}`}>Open timesheet</Link></div>
+            </div>
+            <ActionForm action={decideAdjustmentAction} className="row">
+              <input type="hidden" name="id" value={a.id} />
+              <Submit className="btn small" name="decision" value="approved" testId="approve-adjustment">Approve</Submit>
               <Submit className="btn small secondary" name="decision" value="rejected">Reject</Submit>
             </ActionForm>
           </div>

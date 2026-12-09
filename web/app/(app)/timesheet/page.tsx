@@ -5,7 +5,7 @@ import { monthSheet } from '@/lib/timesheet';
 import { todayBs, MONTHS_EN, FIRST_BS_YEAR, LAST_BS_YEAR } from '@teampulse/bs-calendar';
 import { minutesHm, fmtAdShort, WEEKDAY } from '@/lib/format';
 import { ActionForm, Submit } from '@/components/action-form';
-import { submitAction } from './actions';
+import { submitAction, requestAdjustmentAction, cancelAdjustmentAction } from './actions';
 
 export const metadata = { title: 'Timesheet' };
 
@@ -92,6 +92,7 @@ export default async function Timesheet({ searchParams }: { searchParams: Promis
                 <td>{WEEKDAY[d.weekday]}</td>
                 <td className="num small muted">{fmtAdShort(d.ad)}</td>
                 <td className="num">{d.minutes ? minutesHm(d.minutes) : <span className="muted">—</span>}
+                  {d.adjustment !== 0 && <span className="badge" style={{ marginLeft: 6 }} title="approved adjustment">{d.adjustment > 0 ? '+' : '−'}{minutesHm(Math.abs(d.adjustment))} adj</span>}
                   {d.pendingMinutes > 0 && <span className="badge warn" style={{ marginLeft: 6 }}>+{minutesHm(d.pendingMinutes)} pending</span>}</td>
                 <td className="small">{d.onLeave ? 'Leave' : d.holiday ? 'Holiday' : ''}</td>
               </tr>
@@ -99,6 +100,51 @@ export default async function Timesheet({ searchParams }: { searchParams: Promis
           </tbody>
         </table>
       </div>
+
+      {sheet.period.status !== 'locked' && (
+        <div className="card">
+          <h2>Adjust hours</h2>
+          <p className="muted small">Add or deduct misreported time for a day — it goes to {mine ? 'your manager' : 'the manager / HR'} for approval, and only counts once approved.</p>
+          <ActionForm action={requestAdjustmentAction} className="stack">
+            {!mine && <input type="hidden" name="user" value={userId} />}
+            <div className="row">
+              <select name="ad" aria-label="Day" required defaultValue="">
+                <option value="" disabled>Choose a day…</option>
+                {sheet.days.map((d) => <option key={d.ad} value={d.ad}>{WEEKDAY[d.weekday]} {fmtAdShort(d.ad)}</option>)}
+              </select>
+              <select name="direction" aria-label="Add or deduct" defaultValue="deduct">
+                <option value="deduct">Deduct</option>
+                <option value="add">Add</option>
+              </select>
+              <input name="hours" type="number" min={0} max={24} step={1} placeholder="h" aria-label="Hours" style={{ width: 64 }} />
+              <input name="mins" type="number" min={0} max={59} step={1} placeholder="m" aria-label="Minutes" style={{ width: 64 }} />
+            </div>
+            <input name="reason" type="text" required maxLength={300} placeholder="Reason (e.g. timer left running overnight)" />
+            <Submit className="btn small" testId="submit-adjustment">Submit for approval</Submit>
+          </ActionForm>
+
+          {sheet.adjustments.length > 0 && (
+            <div style={{ marginTop: 14 }}>
+              <div className="muted small" style={{ marginBottom: 4 }}>Adjustments this month</div>
+              {sheet.adjustments.map((a) => (
+                <div key={a.id} className="spread" style={{ borderTop: '1px solid var(--line)', padding: '8px 0' }}>
+                  <div className="small">
+                    {fmtAdShort(a.ad)} · <strong>{a.minutes > 0 ? '+' : '−'}{minutesHm(Math.abs(a.minutes))}</strong>
+                    <span className={`badge ${a.status === 'approved' ? 'ok' : a.status === 'rejected' ? 'warn' : ''}`} style={{ marginLeft: 6 }}>{a.status}</span>
+                    <div className="muted">“{a.reason}”</div>
+                  </div>
+                  {a.status === 'pending' && a.requestedByMe && (
+                    <ActionForm action={cancelAdjustmentAction}>
+                      <input type="hidden" name="id" value={a.id} />
+                      <Submit className="btn small secondary">Withdraw</Submit>
+                    </ActionForm>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </>
   );
 }
