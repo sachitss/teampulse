@@ -36,17 +36,27 @@ export async function monthSheet(db: Db, userId: string, bsYear: number, bsMonth
     with days as (
       select d::date as ad, app.kathmandu_day_start(d::date) as s, app.kathmandu_day_start(d::date + 1) as e
         from generate_series($2::date, $3::date, interval '1 day') d
+    ),
+    -- Credit each entry only up to the recording-window end (19:00) of the day it started,
+    -- so a timer left running past the window — or all night, until it was stopped the next
+    -- morning — counts only in-window time and never bleeds across midnight. Extra time past
+    -- the window is captured separately via a manual entry with approval.
+    entries as (
+      select approval, started_at,
+             least(coalesce(ended_at, now()), app.work_window_end(app.kathmandu_date(started_at))) as eff_end
+        from time_entries
+       where user_id = $1 and approval <> 'rejected'
     )
     select days.ad::text as ad, extract(isodow from days.ad)::int as weekday,
            app.is_holiday_for($1, days.ad) as holiday,
            exists (select 1 from leave_requests r where r.user_id = $1 and r.status = 'approved'
                      and days.ad between r.start_ad and r.end_ad) as on_leave,
-           coalesce(round(sum(extract(epoch from (least(coalesce(t.ended_at, now()), days.e) - greatest(t.started_at, days.s))) / 60)
+           coalesce(round(sum(greatest(0, extract(epoch from (least(t.eff_end, days.e) - greatest(t.started_at, days.s)))) / 60)
                           filter (where t.approval = 'approved')), 0)::int as minutes,
-           coalesce(round(sum(extract(epoch from (least(coalesce(t.ended_at, now()), days.e) - greatest(t.started_at, days.s))) / 60)
+           coalesce(round(sum(greatest(0, extract(epoch from (least(t.eff_end, days.e) - greatest(t.started_at, days.s)))) / 60)
                           filter (where t.approval = 'pending')), 0)::int as pending
       from days
-      left join time_entries t on t.user_id = $1 and t.started_at < days.e and coalesce(t.ended_at, now()) > days.s
+      left join entries t on t.started_at < days.e and t.eff_end > days.s
      group by days.ad, days.s, days.e
      order by days.ad`, [userId, range.startAd, range.endAd]);
   const period = await db.one<Period>(`
