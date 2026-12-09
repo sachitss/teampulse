@@ -18,6 +18,18 @@ export async function decideEntryAction(_: ActionResult, f: FormData): Promise<A
   redirect(`/approvals?done=entry-${decision}`);
 }
 
+export async function decideAdjustmentAction(_: ActionResult, f: FormData): Promise<ActionResult> {
+  const me = await requireMe();
+  const decision = f.get('decision') === 'approved' ? 'approved' : 'rejected';
+  try {
+    const rows = await db(me, (d) => d.query(
+      `update time_adjustments set status = $2 where id = $1 and status = 'pending' returning id`, [String(f.get('id')), decision]));
+    if (rows.length === 0) return { error: 'This adjustment was already decided, or you cannot decide it.' };
+  } catch (e) { return { error: friendlyError(e) }; }
+  revalidatePath('/approvals');
+  redirect(`/approvals?done=adjustment-${decision}`);
+}
+
 export async function decidePeriodAction(_: ActionResult, f: FormData): Promise<ActionResult> {
   const me = await requireMe();
   const to = String(f.get('to'));
