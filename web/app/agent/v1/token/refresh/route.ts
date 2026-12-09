@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
       return { ok: { ...access, device_token: token } };
     });
     if ('ok' in out) return NextResponse.json(out.ok, { status: 200 });
-    return agentError(out.status, out.code, out.msg, out.code === 'token_expired');
+    return agentError(out.status, out.code, out.msg, false);   // revoked / invalid token are both permanent
   } catch (e) {
     console.error('token refresh failed', e);
     return agentError(500, 'server_error', 'Token refresh failed.', true);

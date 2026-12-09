@@ -22,7 +22,7 @@ export function hashToken(raw: string): string {
 
 // ---- JSON error envelope (contract §2) ------------------------------------
 type ErrCode =
-  | 'invalid_payload' | 'token_expired' | 'device_revoked' | 'policy_forbids'
+  | 'invalid_payload' | 'token_expired' | 'device_revoked' | 'device_token_invalid' | 'policy_forbids'
   | 'duplicate' | 'payload_too_large' | 'rate_limited' | 'server_error' | 'unauthorized';
 
 export function agentError(status: number, code: ErrCode, message: string, retryable: boolean, headers?: Record<string, string>) {
