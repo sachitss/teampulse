@@ -12,6 +12,7 @@
 -- -----------------------------------------------------------------------------
 insert into public.leave_types (code, name_en, name_ne, is_paid, is_statutory_right, tracks_balance, sort_order) values
   ('home',       'Home leave',        'घर बिदा',        true,  false, true,  10),
+  ('casual',     'Casual leave',      'आकस्मिक बिदा',    true,  false, true,  15),
   ('sick',       'Sick leave',        'बिरामी बिदा',     true,  true,  true,  20),
   ('maternity',  'Maternity leave',   'प्रसूति बिदा',     true,  true,  false, 30),
   ('paternity',  'Paternity leave',   'प्रसूति स्याहार बिदा', true, false, false, 40),
@@ -31,6 +32,8 @@ select t.id, date '2017-09-04', r.accrual::public.leave_accrual, r.per_days_work
   from (values
     ('home',       'per_days_worked', 20,   1.00, null::numeric, null::numeric, null::numeric, 90.00, true,  true,  null::smallint, 'all',
      'Labour Act 2074: 1 day per 20 days worked, accumulate up to 90 days, encash excess and at exit'),
+    ('casual',     'annual_grant',    null, null, 12.00,  null,  null,  null,  false, false, null, 'all',
+     'PEACE company policy: 12 days casual/annual leave per fiscal year'),
     ('sick',       'annual_grant',    null, null, 12.00,  null,  null,  45.00, true,  true,  3,    'all',
      'Labour Act 2074: 12 days/year fully paid, accumulate up to 45 days; certificate above 3 consecutive days (practice guide — confirm)'),
     ('maternity',  'per_event',       null, null, null,   98.00, 60.00, null,  false, false, null, 'female',
@@ -47,6 +50,16 @@ select t.id, date '2017-09-04', r.accrual::public.leave_accrual, r.per_days_work
          cap, encash_excess, encash_exit, cert_after, applies_to, note)
   join public.leave_types t on t.code = r.code
 on conflict (leave_type_id, effective_from_ad) do nothing;
+
+-- PEACE company leave policy (2026-12-09): Casual leave (12/yr) is the sole annual
+-- leave, Sick leave is renamed "Medical" at 5 days/yr, and Home leave is retired from
+-- the selectable set. COMPLIANCE: 5 sick days and retiring the accruing home leave both
+-- depart from the Labour Act 2074 minimums (sick 12/yr; earned leave ~18/yr) — applied
+-- as company policy. The Home-leave row is kept (deactivated) so history stays intact.
+update public.leave_types set name_en = 'Medical' where code = 'sick';
+update public.leave_types set active = false where code = 'home';
+update public.leave_rules set annual_days = 5.00
+  where leave_type_id = (select id from public.leave_types where code = 'sick');
 
 -- -----------------------------------------------------------------------------
 -- Payroll rules for FY 2082/83 and 2083/84 (same values both years)
