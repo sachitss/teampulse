@@ -30,10 +30,27 @@ export default async function Leave({ searchParams }: { searchParams: Promise<Re
       `select r.id, r.start_ad::text, r.end_ad::text, r.half_day, r.days, r.status, r.reason, r.decision_comment, t.name_en
          from leave_requests r join leave_types t on t.id = r.leave_type_id
         where r.user_id = auth.uid() order by r.start_ad desc limit 50`),
-    balances: await d.query<{ name_en: string; balance: string }>(
-      `select t.name_en, coalesce(b.balance_days, 0)::text as balance
-         from leave_types t left join leave_balances b on b.leave_type_id = t.id and b.user_id = auth.uid()
-        where t.active and t.tracks_balance order by t.sort_order`),
+    // Entitlement comes from the current rule; taken = approved leave this fiscal year;
+    // balance = entitlement − taken. Computed directly so it works without ledger postings.
+    balances: await d.query<{ name_en: string; entitlement: string; taken: string; balance: string }>(
+      `with ent as (
+         select t.id, t.name_en, t.sort_order,
+                coalesce((select annual_days from leave_rules lr where lr.leave_type_id = t.id
+                            order by effective_from_ad desc limit 1), 0) as annual_days
+           from leave_types t where t.active and t.tracks_balance
+       ),
+       taken as (
+         select leave_type_id, sum(days) as d
+           from leave_requests
+          where user_id = auth.uid() and status = 'approved'
+            and app.fiscal_year_of(start_ad) = app.fiscal_year_of(current_date)
+          group by leave_type_id
+       )
+       select ent.name_en, ent.annual_days::text as entitlement,
+              coalesce(tk.d, 0)::text as taken,
+              (ent.annual_days - coalesce(tk.d, 0))::text as balance
+         from ent left join taken tk on tk.leave_type_id = ent.id
+        order by ent.sort_order`),
     // RLS limits this to the caller's direct reports (everyone for HR/admin).
     pending: approver
       ? await d.query<{ id: string; full_name: string; start_ad: string; end_ad: string; half_day: string; days: string; reason: string | null; status: string; name_en: string; is_statutory_right: boolean }>(
@@ -122,13 +139,23 @@ export default async function Leave({ searchParams }: { searchParams: Promise<Re
       </div>
 
       <div className="card">
-        <h2>My balances</h2>
-        {balances.length === 0 ? <p className="muted">No balance-tracked leave types.</p> : balances.map((b) => (
-          <div key={b.name_en} className="spread" style={{ borderTop: '1px solid var(--line)', padding: '8px 0' }}>
-            <span>{b.name_en}</span><span className="num">{Number(b.balance)} days</span>
-          </div>
-        ))}
-        <p className="small muted" style={{ marginTop: 12 }}>Balances are maintained by HR{isHr(me) ? ' (opening balances and accruals are posted in the ledger)' : ''}. Approving a request does not change a balance on its own.</p>
+        <h2>My balances <span className="muted small" style={{ fontWeight: 400 }}>· this fiscal year</span></h2>
+        {balances.length === 0 ? <p className="muted">No balance-tracked leave types.</p> : (
+          <table>
+            <thead><tr><th>Leave type</th><th className="num">Entitled</th><th className="num">Taken</th><th className="num">Balance</th></tr></thead>
+            <tbody>
+              {balances.map((b) => (
+                <tr key={b.name_en}>
+                  <td>{b.name_en}</td>
+                  <td className="num">{Number(b.entitlement)}</td>
+                  <td className="num">{Number(b.taken)}</td>
+                  <td className="num"><strong>{Number(b.balance)}</strong></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <p className="small muted" style={{ marginTop: 12 }}>Entitled is the annual allowance; Taken counts approved leave this fiscal year; Balance is what remains.</p>
       </div>
     </>
   );
