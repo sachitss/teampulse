@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { requireMe, isManagerOrAbove, isHr, isAdmin } from '@/lib/me';
 import { TopNav, TabBar, type NavItem } from '@/components/nav';
+import { InstallPwa } from '@/components/install-pwa';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const me = await requireMe();
@@ -29,6 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </header>
       <main>
+        <InstallPwa />
         {me.needsMfa && (
           <p className="notice warn">
             You signed in without two-factor, so your {me.role === 'admin' ? 'admin' : 'HR'} rights are switched off for this session.{' '}
