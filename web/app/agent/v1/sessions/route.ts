@@ -28,6 +28,24 @@ export async function POST(req: NextRequest) {
     await asSystem(async (db) => {
       switch (type) {
         case 'start': {
+          // A prior session the agent never closed (the PC slept or shut down without
+          // sending 'stop') leaves ended_at null. The one-open-session unique index
+          // then makes the insert below fail with a unique violation that
+          // `on conflict (id)` cannot catch, so every retry 500s and the agent stops
+          // recording entirely. Close any OTHER still-open session for this user first.
+          // Session durations are clamped to the day's recording window at read time
+          // (app.session_minutes), so closing a long-stale span here can't inflate hours.
+          await db.query(
+            `update work_sessions set ended_at = greatest(started_at, $2::timestamptz)
+               where user_id = $1 and ended_at is null and id <> $3`,
+            [auth.userId, atIso, sid]);
+          // Close any break left open under a session we just closed.
+          await db.query(
+            `update breaks b set ended_at = greatest(b.started_at, $2::timestamptz)
+               from work_sessions w
+              where b.session_id = w.id and w.user_id = $1
+                and b.ended_at is null and w.ended_at is not null`,
+            [auth.userId, atIso]);
           // is_holiday_work: a session on the person's weekly holiday, a public holiday, or an approved leave day.
           const hw = await db.one<{ h: boolean }>(
             `select (app.is_holiday_for($1, app.kathmandu_date($2::timestamptz))
