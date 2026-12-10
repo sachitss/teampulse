@@ -8,6 +8,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { href: '/today', label: 'Today', icon: '⏱' },
     { href: '/timesheet', label: 'Timesheet', icon: '🗓' },
     { href: '/leave', label: 'Leave', icon: '🌴' },
+    { href: '/calendar', label: 'Calendar', icon: '📅' },
   ];
   if (isManagerOrAbove(me)) items.push({ href: '/approvals', label: 'Approvals', icon: '✔' });
   if (isManagerOrAbove(me)) items.push({ href: '/projects', label: 'Projects', icon: '📁' });
