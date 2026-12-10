@@ -11,6 +11,8 @@
     "test": "node --test --experimental-test-isolation=none test/*.test.ts"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "^13.3.0",
+    "@simplewebauthn/server": "^13.3.3",
     "@teampulse/bs-calendar": "0.1.0",
     "next": "16.4.3",
     "nodemailer": "^7.0.13",

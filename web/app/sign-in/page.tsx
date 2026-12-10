@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { getSession } from '@/lib/auth';
 import { ActionForm, Submit } from '@/components/action-form';
+import { PasskeySignInButton } from '@/components/passkey';
 import { signInAction } from './actions';
 
 export const metadata = { title: 'Sign in' };
@@ -33,6 +34,7 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
             <Link className="small" href="/forgot-password">Forgot password?</Link>
           </div>
         </ActionForm>
+        <PasskeySignInButton />
         <p className="powered-by">Powered by Ing.-Büro Sachit Shrestha</p>
         <p className="small muted" style={{ marginTop: 4 }}><Link href="/privacy">Privacy notice</Link></p>
         </div>

@@ -25,7 +25,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <Link href="/today" className="brand"><img src="/icons/icon-192.png" alt="" />TeamPulse</Link>
         <TopNav items={items} />
         <div className="who">
-          <span className="name">{me.fullName}</span>
+          <Link href="/account" className="name" title="Account &amp; biometric sign-in">{me.fullName}</Link>
           <form action="/sign-out" method="post" style={{ display: 'inline' }}><button>Sign out</button></form>
         </div>
       </header>
