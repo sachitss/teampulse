@@ -50,6 +50,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const m = Number(sp.m) || Number(today.slice(5, 7));
   const prev = m === 1 ? { y: y - 1, m: 12 } : { y, m: m - 1 };
   const next = m === 12 ? { y: y + 1, m: 1 } : { y, m: m + 1 };
+  const isCurrentMonth = y === Number(today.slice(0, 4)) && m === Number(today.slice(5, 7));
   const firstDow = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
   const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
 
@@ -79,6 +80,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           <Link className="btn small secondary" href={`/calendar?y=${prev.y}&m=${prev.m}`}>← {MONTHS[prev.m - 1].slice(0, 3)}</Link>
           <strong style={{ minWidth: 150, textAlign: 'center' }}>{MONTHS[m - 1]} {y}</strong>
           <Link className="btn small secondary" href={`/calendar?y=${next.y}&m=${next.m}`}>{MONTHS[next.m - 1].slice(0, 3)} →</Link>
+          {!isCurrentMonth && <Link className="btn small" href="/calendar">Today</Link>}
         </div>
       </div>
 
