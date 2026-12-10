@@ -168,22 +168,14 @@ internal sealed class TrayIcon : IDisposable
         _exit();
     }
 
-    // Raised when the server reports this device's token is no longer valid. Notify the employee
-    // once and point them at the re-enroll action; the tray tooltip keeps showing the warning.
+    // Raised when the server reports this device's token is no longer valid. Quiet footprint: no
+    // pop-up balloon — the tray tooltip shows the "⚠ Re-enrollment needed" warning, and the
+    // re-enroll action stays in the right-click menu for whoever checks it.
     public void OnReenrollRequired()
     {
         if (_reenrollNotified) return;
         _reenrollNotified = true;
-        try
-        {
-            _icon.BalloonTipTitle = "TeamPulse — action needed";
-            _icon.BalloonTipText =
-                "This computer needs to be re-enrolled to keep syncing. Right-click the TeamPulse icon " +
-                "and choose “Re-enroll this computer…”. Ask HR / Administration for a fresh enrollment code.";
-            _icon.ShowBalloonTip(10000);
-        }
-        catch { }
-        Refresh();
+        Refresh();   // tooltip now surfaces the warning; no balloon, no interruption
     }
 
     // Wipe the dead credentials and relaunch into the enrollment dialog. Allowed regardless of the
@@ -212,17 +204,9 @@ internal sealed class TrayIcon : IDisposable
         _exit();
     }
 
-    public void OnRevoked()
-    {
-        try
-        {
-            _icon.BalloonTipTitle = "TeamPulse";
-            _icon.BalloonTipText = "Monitoring on this computer was turned off by your administrator.";
-            _icon.ShowBalloonTip(5000);
-        }
-        catch { }
-        _exit();
-    }
+    // The administrator turned monitoring off for this device server-side. Quiet footprint: exit
+    // silently, no pop-up.
+    public void OnRevoked() => _exit();
 
     public void Dispose() { _timer.Dispose(); _icon.Visible = false; _icon.Dispose(); }
 }

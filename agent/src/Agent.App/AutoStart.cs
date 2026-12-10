@@ -2,24 +2,48 @@ using System.Diagnostics;
 
 namespace TeamPulse.Agent.App;
 
-/// Registers the agent to start automatically at every logon, so monitoring persists
-/// without any manual per-machine setup — running the agent once is enough.
+/// Keeps the agent running without any manual per-machine setup, using per-user Scheduled Tasks
+/// that a standard user can create without elevation (no admin, no Windows Service install):
 ///
-/// We use a per-user logon Scheduled Task (schtasks /SC ONLOGON /RL LIMITED), which a
-/// standard user can create without elevation. Screen/input capture requires an interactive
-/// desktop session, so "at logon" is the correct trigger — a boot-time service (session 0)
-/// could not see the screen. Best-effort: failures never stop the agent.
+///   • "TeamPulse Agent"         — ONLOGON: starts the agent the moment the person logs in.
+///   • "TeamPulse Agent Watchdog"— every few minutes: starts the agent if it isn't running, so a
+///                                 crash, a kill, or a missed logon self-heals within minutes.
+///
+/// The agent is single-instance (a named mutex in Program.cs), so the watchdog relaunch is a
+/// no-op whenever the agent is already up — it just spawns a process that sees the mutex and
+/// exits. Screen/input capture needs an interactive desktop session, so a per-user logon task is
+/// the right mechanism (a boot-time session-0 service could not see the screen anyway); the
+/// watchdog gives the "always-on service" behaviour on top of it. All best-effort: a task that
+/// can't be created never stops the agent from running now.
 internal static class AutoStart
 {
-    private const string TaskName = "TeamPulse Agent";
+    private const string LogonTask = "TeamPulse Agent";
+    private const string WatchdogTask = "TeamPulse Agent Watchdog";
+
+    /// Watchdog check interval. Short enough that a crashed agent is back within a few minutes,
+    /// long enough that the no-op relaunches are negligible.
+    private const int WatchdogMinutes = 5;
 
     public static void Ensure()
     {
+        var exe = Environment.ProcessPath;
+        if (string.IsNullOrWhiteSpace(exe)) return;
+
+        // ONLOGON: immediate start at login. ArgumentList handles OS-level quoting per arg; /F
+        // overwrites any existing task, so this is idempotent and repairs a moved exe path.
+        RunSchtasks("/Create", "/TN", LogonTask, "/TR", $"\"{exe}\"",
+                    "/SC", "ONLOGON", "/RL", "LIMITED", "/F");
+
+        // Watchdog: every WatchdogMinutes, launch the agent. Single-instance makes this a no-op
+        // when it's already running, and a self-heal when it isn't.
+        RunSchtasks("/Create", "/TN", WatchdogTask, "/TR", $"\"{exe}\"",
+                    "/SC", "MINUTE", "/MO", WatchdogMinutes.ToString(), "/RL", "LIMITED", "/F");
+    }
+
+    private static void RunSchtasks(params string[] args)
+    {
         try
         {
-            var exe = Environment.ProcessPath;
-            if (string.IsNullOrWhiteSpace(exe)) return;
-
             var psi = new ProcessStartInfo("schtasks.exe")
             {
                 UseShellExecute = false,
@@ -27,22 +51,14 @@ internal static class AutoStart
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
             };
-            // ArgumentList handles OS-level quoting of each argument. /F overwrites any existing
-            // task, so this is idempotent and also repairs a task whose exe path changed.
-            psi.ArgumentList.Add("/Create");
-            psi.ArgumentList.Add("/TN"); psi.ArgumentList.Add(TaskName);
-            psi.ArgumentList.Add("/TR"); psi.ArgumentList.Add($"\"{exe}\"");   // quote the path for the task's own command line
-            psi.ArgumentList.Add("/SC"); psi.ArgumentList.Add("ONLOGON");
-            psi.ArgumentList.Add("/RL"); psi.ArgumentList.Add("LIMITED");
-            psi.ArgumentList.Add("/F");
-
+            foreach (var a in args) psi.ArgumentList.Add(a);
             using var p = Process.Start(psi);
             p?.WaitForExit(10_000);
         }
         catch
         {
-            // Best effort — if the task can't be created (locked-down policy, etc.) the agent
-            // still runs now; it just won't auto-restart until set up another way (GPO/MDM).
+            // Best effort — locked-down policy, etc. The agent still runs now; it just won't
+            // auto-restart until set up another way (GPO/MDM).
         }
     }
 }
