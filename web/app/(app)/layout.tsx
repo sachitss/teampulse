@@ -14,6 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (isHr(me)) items.push({ href: '/people', label: 'People', icon: '👥' });
   if (isAdmin(me)) items.push({ href: '/activity', label: 'Activity', icon: '📸' });
   if (isAdmin(me)) items.push({ href: '/devices', label: 'Devices', icon: '💻' });
+  if (isAdmin(me)) items.push({ href: '/bs-calendar', label: 'BS Calendar', icon: '🏛' });
   if (isAdmin(me)) items.push({ href: '/settings', label: 'Settings', icon: '⚙' });
 
   return (
