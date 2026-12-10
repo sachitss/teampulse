@@ -9,12 +9,21 @@ internal static class Program
     public const string Version = "1.0.0";
 
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
+        bool relaunch = args.Contains(AppRestart.RelaunchFlag);
+
         // One agent per interactive session: if another instance is already running (e.g. the
         // logon task started it and the user also double-clicked the exe), exit quietly.
         using var singleton = new Mutex(initiallyOwned: true, @"Local\TeamPulseAgentSingleton", out bool isFirst);
-        if (!isFirst) return;
+        if (!isFirst)
+        {
+            // A re-enroll relaunch races the exiting old instance for the mutex: wait briefly for
+            // it to release rather than quitting, so re-enrollment actually continues.
+            if (!relaunch) return;
+            try { if (!singleton.WaitOne(TimeSpan.FromSeconds(15))) return; }
+            catch (AbandonedMutexException) { /* old instance died holding it — we now own it */ }
+        }
 
         ApplicationConfiguration.Initialize();
 
@@ -41,6 +50,7 @@ internal static class Program
 
         using var tray = new TrayIcon(runtime, exit: () => { cts.Cancel(); Application.Exit(); });
         runtime.Revoked += () => tray.OnRevoked();
+        runtime.ReenrollRequired += () => tray.OnReenrollRequired();
 
         _ = runtime.RunAsync(cts.Token);
         Application.Run();        // tray message loop
