@@ -6,7 +6,7 @@ namespace TeamPulse.Agent.App;
 
 internal static class Program
 {
-    public const string Version = "1.1.0";
+    public const string Version = "1.1.1";
 
     [STAThread]
     private static void Main(string[] args)
@@ -27,6 +27,18 @@ internal static class Program
 
         ApplicationConfiguration.Initialize();
 
+        using var lf = LoggerFactory.Create(b => b.AddSimpleConsole(o => o.SingleLine = true).SetMinimumLevel(LogLevel.Information));
+        var log = lf.CreateLogger("Agent");
+
+        // Keep monitoring alive through a transient fault (e.g. a storage write that momentarily
+        // fails): log it and carry on rather than letting WinForms show the fatal unhandled-
+        // exception dialog and tear down the tray. Must be set before the first window is created.
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) =>
+            log.LogError(e.Exception, "Unhandled UI-thread exception (ignored to keep the agent running)");
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            log.LogError(e.ExceptionObject as Exception, "Unhandled exception");
+
         var store = new SecureStore();
         var state = store.Load();
         if (state is null)
@@ -44,7 +56,6 @@ internal static class Program
         var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd($"TeamPulseAgent/{Version}");
 
-        using var lf = LoggerFactory.Create(b => b.AddSimpleConsole(o => o.SingleLine = true).SetMinimumLevel(LogLevel.Information));
         var cts = new CancellationTokenSource();
         var runtime = new AgentRuntime(store, state, http, lf, Version);
 
