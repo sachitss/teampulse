@@ -9,9 +9,13 @@ namespace TeamPulse.Agent.Core.Storage;
 /// attempted. Items leave only after the server confirms them (202 accept / 409 dup),
 /// or when told to drop a malformed one. On device_revoked the whole file is wiped.
 ///
-/// The SQLite file sits in %ProgramData%\TeamPulse (a machine-protected folder) and the
-/// payload BLOBs are DPAPI-encrypted, so a lifted .db reveals nothing. (SQLCipher can be
-/// swapped in for whole-file encryption as later hardening — see README.)
+/// The SQLite file sits in %LocalAppData%\TeamPulse — a PER-USER folder the agent's own
+/// logon-task identity always owns, so writes can never be blocked by a file another account
+/// (e.g. SYSTEM, or a second user on a shared PC) created in a machine-wide folder. (Earlier
+/// builds used %ProgramData%\TeamPulse, which caused "attempt to write a readonly database"
+/// when the db had been created under a different account; MigrateFromLegacy carries that data
+/// forward.) The payload BLOBs are DPAPI-encrypted (LocalMachine scope, so they stay readable
+/// across accounts on the same machine), so a lifted .db reveals nothing.
 public sealed class LocalQueue : IDisposable
 {
     private readonly SqliteConnection _db;
@@ -20,9 +24,16 @@ public sealed class LocalQueue : IDisposable
 
     public LocalQueue(string? dir = null)
     {
-        dir ??= Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "TeamPulse");
+        dir ??= Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TeamPulse");
         Directory.CreateDirectory(dir);
-        _db = new SqliteConnection($"Data Source={Path.Combine(dir, "queue.db")}");
+        var path = Path.Combine(dir, "queue.db");
+        MigrateFromLegacy(path);         // bring an older machine-wide queue forward, once
+        ClearReadonly(path);             // defend against a stray read-only attribute
+        _db = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = path,
+            Mode = SqliteOpenMode.ReadWriteCreate,
+        }.ToString());
         _db.Open();
         Exec("""
             pragma journal_mode=wal;
@@ -31,6 +42,35 @@ public sealed class LocalQueue : IDisposable
             create table if not exists shots     (screenshot_id text primary key, meta blob not null, jpeg blob not null,
                                                    state text not null, upload_url text, created_at integer not null);
         """);
+    }
+
+    // Older agents kept the queue in the machine-wide %ProgramData%\TeamPulse. If the db there
+    // was created by a different account (SYSTEM, another user) the current user can't write it.
+    // Copy it once into the per-user folder; DPAPI LocalMachine scope keeps the blobs decryptable.
+    // The -wal/-shm siblings are rebuilt on open, so only the main file is carried forward.
+    private static void MigrateFromLegacy(string newPath)
+    {
+        try
+        {
+            if (File.Exists(newPath)) return;   // a per-user queue already exists — nothing to do
+            var legacy = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "TeamPulse", "queue.db");
+            if (string.Equals(legacy, newPath, StringComparison.OrdinalIgnoreCase) || !File.Exists(legacy)) return;
+            File.Copy(legacy, newPath, overwrite: false);
+            ClearReadonly(newPath);
+        }
+        catch { /* best-effort; a fresh empty queue is a fine fallback */ }
+    }
+
+    private static void ClearReadonly(string path)
+    {
+        try
+        {
+            if (!File.Exists(path)) return;
+            var a = File.GetAttributes(path);
+            if (a.HasFlag(FileAttributes.ReadOnly)) File.SetAttributes(path, a & ~FileAttributes.ReadOnly);
+        }
+        catch { /* ignore — the open will surface a real problem if there is one */ }
     }
 
     private static byte[] Enc(byte[] plain) => ProtectedData.Protect(plain, Entropy, DataProtectionScope.LocalMachine);
