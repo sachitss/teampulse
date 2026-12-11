@@ -1,0 +1,60 @@
+name: Agent (Windows)
+
+# One run per branch; a newer push cancels an in-progress, now-superseded run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Builds the Windows monitoring agent (TeamPulseAgent.exe) on GitHub's servers and uploads it as a
+# downloadable artifact — no local Windows machine or .NET SDK needed. Download it from the run's
+# "Artifacts" section (Actions → Agent (Windows) → latest run). Self-contained single file, so the
+# target PCs need no .NET installed.
+#
+# Optional signing: set the SIGN_PFX_BASE64 and SIGN_PFX_PASSWORD repo secrets (an Authenticode
+# code-signing cert) and the exe is signed, which avoids the SmartScreen/Defender warning. Without
+# them it builds an unsigned exe (installable, but Windows warns on first run).
+on:
+  push:
+    branches: [main]
+    paths: ['agent/**', '.github/workflows/agent.yml']
+  pull_request:
+    paths: ['agent/**', '.github/workflows/agent.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults: { run: { working-directory: agent } }
+    env:
+      SIGN_PFX_BASE64: ${{ secrets.SIGN_PFX_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+
+      - name: Publish single-file exe
+        run: >
+          dotnet publish src/Agent.App -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:DebugType=none -o publish
+
+      - name: Sign (only if an Authenticode cert secret is set)
+        if: ${{ env.SIGN_PFX_BASE64 != '' }}
+        shell: pwsh
+        env:
+          SIGN_PFX_PASSWORD: ${{ secrets.SIGN_PFX_PASSWORD }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP 'sign.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGN_PFX_BASE64))
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe |
+                      Where-Object { $_.FullName -match 'x64' } | Select-Object -First 1 -ExpandProperty FullName
+          & $signtool sign /f $pfx /p $env:SIGN_PFX_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 publish\TeamPulseAgent.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TeamPulseAgent-win-x64-${{ github.run_number }}
+          path: agent/publish
+          retention-days: 30
