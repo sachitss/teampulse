@@ -55,9 +55,11 @@ main { max-width: 1000px; margin: 0 auto; padding: 20px 16px 96px; }
 
 /* bottom tabs on phones */
 .tabbar { display: none; }
+.topbar .who .acct { display: none; color: #fff; text-decoration: none; border: 1px solid rgb(255 255 255 / 0.5); border-radius: 8px; padding: 4px 8px; margin-left: 8px; white-space: nowrap; }
 @media (max-width: 720px) {
   .topbar nav { display: none; }
   .topbar .who .name { display: none; }
+  .topbar .who .acct { display: inline-block; }
   .tabbar { display: flex; position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; background: var(--surface);
             border-top: 1px solid var(--line); padding: 6px 4px calc(env(safe-area-inset-bottom) + 6px); }
   .tabbar a { flex: 1; text-align: center; text-decoration: none; color: var(--muted); font-size: 0.75rem; padding: 6px 2px; border-radius: 8px; }
