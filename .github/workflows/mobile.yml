@@ -107,13 +107,28 @@ jobs:
           for v in TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
             [ -n "${!v}" ] || { echo "::error::Secret for $v is missing — see docs/mobile-guide.md"; exit 1; }
           done
-          KEY="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"; printf '%s' "$ASC_KEY_P8" > "$KEY"
+          set -o pipefail
+          # Normalise the ASC key into a valid PEM (full PEM, base64 of the file, or bare body).
+          KEY="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          printf '%s' "$ASC_KEY_P8" > "$KEY.raw"
+          wrap() { { echo '-----BEGIN PRIVATE KEY-----'; printf '%s' "$1" | fold -w 64; echo; echo '-----END PRIVATE KEY-----'; } > "$KEY"; }
+          if grep -q 'PRIVATE KEY' "$KEY.raw"; then
+            wrap "$(sed 's/-----[A-Z ]*PRIVATE KEY-----//g' "$KEY.raw" | tr -d '[:space:]')"
+          else
+            B=$(tr -d '[:space:]' < "$KEY.raw")
+            printf '%s' "$B" | openssl base64 -d -A > "$KEY.dec" 2>/dev/null || true
+            if grep -q 'PRIVATE KEY' "$KEY.dec" 2>/dev/null; then mv "$KEY.dec" "$KEY"; else rm -f "$KEY.dec"; wrap "$B"; fi
+          fi
+          rm -f "$KEY.raw" "$KEY.dec" 2>/dev/null || true
+          grep -q 'PRIVATE KEY' "$KEY" || { echo '::error::ASC_KEY_P8 is not usable — paste the whole AuthKey_*.p8 (BEGIN/END) or its base64.'; exit 1; }
           AUTH="-allowProvisioningUpdates -authenticationKeyPath $KEY -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
+          # Archive WITHOUT signing; the export step signs with an App Store distribution profile
+          # via the API key, which (unlike a development profile) needs no registered devices.
           xcodebuild -project App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
-            DEVELOPMENT_TEAM=$TEAM_ID CODE_SIGN_STYLE=Automatic \
+            CODE_SIGNING_ALLOWED=NO \
             CURRENT_PROJECT_VERSION=$BUILD_NUMBER MARKETING_VERSION=1.0.0 \
-            $AUTH archive | tail -20
+            archive | tail -40
           cat > "$RUNNER_TEMP/export.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
