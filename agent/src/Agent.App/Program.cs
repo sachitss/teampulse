@@ -6,7 +6,7 @@ namespace TeamPulse.Agent.App;
 
 internal static class Program
 {
-    public const string Version = "1.1.1";
+    public const string Version = "1.1.2";
 
     [STAThread]
     private static void Main(string[] args)

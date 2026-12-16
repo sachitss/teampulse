@@ -29,7 +29,7 @@ public sealed class ScreenshotCollector(PolicyGate gate, SessionManager session,
             try
             {
                 // Compression off the caller's hot path.
-                var shot = await Task.Run(() => ScreenCapture.CapturePrimary(s.MaxLongEdgePx, s.JpegQuality), ct);
+                var shot = await Task.Run(() => ScreenCapture.CaptureAllScreens(s.MaxLongEdgePx, s.JpegQuality), ct);
                 var snap = session.Snapshot();
                 var id = Guid.NewGuid().ToString();
                 var reg = new ScreenshotRegister(id, DateTimeOffset.UtcNow, snap.SessionId, snap.TaskId, "scheduled",
