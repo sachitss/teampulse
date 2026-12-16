@@ -15,9 +15,11 @@ internal static partial class Win32
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool GetLastInputInfo(ref LASTINPUTINFO plii);
 
-    // Screen metrics (primary monitor) for capture.
+    // Screen metrics (primary monitor + whole virtual desktop spanning all monitors) for capture.
     [LibraryImport("user32.dll")] internal static partial int GetSystemMetrics(int nIndex);
     internal const int SM_CXSCREEN = 0, SM_CYSCREEN = 1;
+    internal const int SM_XVIRTUALSCREEN = 76, SM_YVIRTUALSCREEN = 77,
+                       SM_CXVIRTUALSCREEN = 78, SM_CYVIRTUALSCREEN = 79;
 
     // Low-level input hooks — used ONLY to increment counters (never content).
     internal const int WH_KEYBOARD_LL = 13, WH_MOUSE_LL = 14;
