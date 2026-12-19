@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { requireMe, isManagerOrAbove, isHr, isAdmin } from '@/lib/me';
-import { TopNav, TabBar, type NavItem } from '@/components/nav';
+import { TopNav, TabBar, BurgerMenu, type NavItem } from '@/components/nav';
 import { InstallPwa } from '@/components/install-pwa';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -22,6 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <>
       <header className="topbar">
+        <BurgerMenu items={items} />
         <Link href="/today" className="brand"><img src="/icons/icon-192.png" alt="" />TeamPulse</Link>
         <TopNav items={items} />
         <div className="who">
