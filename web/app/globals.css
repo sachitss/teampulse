@@ -59,7 +59,7 @@ main { max-width: 1000px; margin: 0 auto; padding: 20px 16px 96px; }
 .tabbar { display: none; }
 .topbar .who .acct { display: none; color: #fff; text-decoration: none; border: 1px solid rgb(255 255 255 / 0.5); border-radius: 8px; padding: 4px 8px; margin-left: 8px; white-space: nowrap; }
 @media (max-width: 720px) {
-  .topbar nav { display: none; }
+  .topbar nav:not(.menu-drawer) { display: none; }
   .topbar .who .name { display: none; }
   .topbar .who .acct { display: inline-block; }
   .burger { display: inline-flex; align-items: center; justify-content: center; }
