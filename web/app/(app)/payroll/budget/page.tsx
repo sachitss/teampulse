@@ -5,19 +5,20 @@ import { npr } from '@/lib/format';
 
 export const metadata = { title: 'Salary budget' };
 
-// PEACE / BIMDAS fixed grade scale. Gross is the policy figure; the rest follows
-// the 60:20:10:4:6 salary split and employer SSF of 20% of basic. HR/Admin only.
+// PEACE / BIMDAS fixed grade scale. Gross is the policy figure in PAISA (the app's
+// money unit — npr() divides by 100 for display); the rest follows the 60:20:10:4:6
+// salary split and employer SSF of 20% of basic. HR/Admin only.
 const SPLIT = { basic: 0.6, skill: 0.2, transport: 0.1, comm: 0.04, meal: 0.06 };
 const SSF_ER = 0.2; // employer SSF, % of basic
 const GRADES: { grade: string; gross: number; adjust?: string }[] = [
-  { grade: 'Trainee', gross: 25000 },
-  { grade: 'After probation', gross: 28000 },
-  { grade: 'After 1 year', gross: 30000 },
-  { grade: 'Junior Supervisor', gross: 36000, adjust: 'tunable' },
-  { grade: 'Senior Supervisor', gross: 40000, adjust: 'tunable' },
-  { grade: 'Manager', gross: 50000, adjust: 'negotiable' },
-  { grade: 'Part-time (4 hrs)', gross: 15000 },
-  { grade: 'Part-time (6 hrs)', gross: 28000 },
+  { grade: 'Trainee', gross: 2_500_000 },
+  { grade: 'After probation', gross: 2_800_000 },
+  { grade: 'After 1 year', gross: 3_000_000 },
+  { grade: 'Junior Supervisor', gross: 3_600_000, adjust: 'tunable' },
+  { grade: 'Senior Supervisor', gross: 4_000_000, adjust: 'tunable' },
+  { grade: 'Manager', gross: 5_000_000, adjust: 'negotiable' },
+  { grade: 'Part-time (4 hrs)', gross: 1_500_000 },
+  { grade: 'Part-time (6 hrs)', gross: 2_800_000 },
 ];
 
 export default async function Budget() {
