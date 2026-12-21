@@ -34,7 +34,10 @@ export default async function Payroll() {
     <>
       <div className="spread">
         <h1>Payroll</h1>
-        <Link href="/payroll/setup" className="btn small secondary">Rules &amp; tax</Link>
+        <span className="row" style={{ gap: 8 }}>
+          <Link href="/payroll/budget" className="btn small secondary">Salary budget</Link>
+          <Link href="/payroll/setup" className="btn small secondary">Rules &amp; tax</Link>
+        </span>
       </div>
       <p className="muted">TeamPulse calculates and documents payroll — it never moves money. Each run goes draft → review → approved (admin) → published.</p>
 
