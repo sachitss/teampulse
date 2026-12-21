@@ -144,3 +144,12 @@ tr.leave td { background: var(--brand-soft); }
 .powered-by { font-size: 0.8125rem; color: var(--muted); margin-top: 16px; }
 .app-credit { text-align: center; color: var(--muted); font-size: 0.75rem; margin-top: 32px; padding-top: 14px; border-top: 1px solid var(--line); }
 .notice-text { white-space: pre-wrap; max-height: 50vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: var(--bg); }
+
+/* ---------- payslip / print ---------- */
+@media print {
+  .topbar, .tabbar, .no-print, .app-credit, .notice { display: none !important; }
+  main { padding: 0; max-width: none; }
+  .card { box-shadow: none; border: 1px solid #ccc; }
+  .payslip { break-inside: avoid; }
+}
+.payslip h2 { font-size: 1rem; margin-top: 8px; }
