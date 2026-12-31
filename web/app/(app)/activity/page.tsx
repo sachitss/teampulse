@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { requireMe, db, isAdmin } from '@/lib/me';
 import { fmtTime, fmtAdShort, minutesHm } from '@/lib/format';
+import { ScreenshotGallery } from './screenshot-gallery';
 
 export const metadata = { title: 'Activity' };
 
@@ -75,16 +76,7 @@ export default async function Activity({ searchParams }: { searchParams: Promise
           <div className="card">
             <h2>Screenshots <span className="small muted">({shots.length})</span></h2>
             {shots.length === 0 ? <p className="muted">None captured this day.</p> : (
-              <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
-                {shots.map((s) => (
-                  <a key={s.id} href={`/activity/shot/${s.id}`} target="_blank" rel="noreferrer"
-                     style={{ display: 'block', width: 200 }}>
-                    <img src={`/activity/shot/${s.id}`} alt="" loading="lazy"
-                         style={{ width: 200, height: 125, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border, #ddd)' }} />
-                    <span className="small muted">{fmtTime(s.captured_at)}</span>
-                  </a>
-                ))}
-              </div>
+              <ScreenshotGallery shots={shots.map((s) => ({ id: s.id, time: fmtTime(s.captured_at) }))} />
             )}
           </div>
 

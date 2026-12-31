@@ -69,7 +69,7 @@ export function TabBar({ items }: { items: NavItem[] }) {
   const path = usePathname();
   return (
     <nav className="tabbar" aria-label="Quick navigation">
-      {items.slice(0, 5).map((i) => (
+      {items.slice(0, 6).map((i) => (
         <Link key={i.href} href={i.href} aria-current={path.startsWith(i.href) ? 'page' : undefined}>
           <span className="ico" aria-hidden>{i.icon}</span>{i.label}
         </Link>

@@ -23,6 +23,23 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (isAdmin(me)) items.push({ href: '/bs-calendar', label: 'BS Calendar', icon: '🏛' });
   if (isAdmin(me)) items.push({ href: '/settings', label: 'Settings', icon: '⚙' });
 
+  // Bottom tab bar (phones): the handful of sections reached most often. Admins
+  // get Activity + Devices here so their monitoring tools are one tap from the
+  // home screen; the full list stays in the burger menu for everyone.
+  const tabItems: NavItem[] = [
+    { href: '/today', label: 'Today', icon: '⏱' },
+    { href: '/timesheet', label: 'Timesheet', icon: '🗓' },
+    { href: '/leave', label: 'Leave', icon: '🌴' },
+  ];
+  if (isManagerOrAbove(me)) tabItems.push({ href: '/approvals', label: 'Approvals', icon: '✔' });
+  if (isAdmin(me)) {
+    tabItems.push({ href: '/activity', label: 'Activity', icon: '📸' });
+    tabItems.push({ href: '/devices', label: 'Devices', icon: '💻' });
+  } else {
+    tabItems.push({ href: '/calendar', label: 'Calendar', icon: '📅' });
+    tabItems.push({ href: '/pay', label: 'Pay', icon: '💰' });
+  }
+
   return (
     <>
       <header className="topbar">
@@ -46,7 +63,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {children}
         <footer className="app-credit">Powered by Ing.-Büro Sachit Shrestha</footer>
       </main>
-      <TabBar items={items} />
+      <TabBar items={tabItems} />
     </>
   );
 }
